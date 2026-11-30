@@ -17,6 +17,7 @@
  */
 
 import * as THREE from 'three';
+import { COUCHES } from './monde/geometrie.js';
 import { REGLAGES } from './reglages.js';
 import { enRadians } from './outils.js';
 import { Terrain } from './monde/ile.js';
@@ -104,6 +105,9 @@ function demarrer() {
   scene.add(mer, ecume, ciel, nuages.objet, effets.objet, modele.objet, parapluie);
 
   const camera3d = new THREE.PerspectiveCamera(60, 1, 0.1, 1500);
+  // La caméra voit les formes détaillées (couche VUE), pas les formes
+  // simplifiées réservées aux ombres (voir geometrie.js, COUCHES).
+  camera3d.layers.enable(COUCHES.vue);
   const camera = new CameraEpaule(camera3d, null); // le monde lui est donné par chaque partie
   const entrees = new Entrees(window);
   const boucle = new BouclePasFixe(REGLAGES.physique.pas, REGLAGES.physique.pasMaxParImage);

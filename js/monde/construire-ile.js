@@ -84,19 +84,22 @@ export function construireIle() {
     butin,
     animer(dt, pieds, temps = 0) {
       herbe.animer(temps, pieds);
-      rochers.animer(dt);
-      arbres.animer(dt);
+      rochers.animer(dt, pieds);
+      arbres.animer(dt, pieds);
       epaves.animer(dt);
       maisons.animer(pieds, dt);
       mannequins.animer(dt);
       butin.animer(dt, pieds);
     },
     /**
-     * Applique un niveau de qualité au décor (distance de l'herbe).
+     * Applique un niveau de qualité au décor : distance de l'herbe, et
+     * distance où arbres et rochers passent en version allégée.
      * @param {'haute'|'legere'} qualite
      */
     reglerQualite(qualite) {
       herbe.reglerPortee(QUALITES[qualite].porteeHerbe);
+      arbres.reglerDetail(QUALITES[qualite].distanceDetail);
+      rochers.reglerDetail(QUALITES[qualite].distanceDetail);
     },
   };
 }

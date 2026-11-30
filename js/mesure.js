@@ -20,6 +20,7 @@
  */
 
 import * as THREE from 'three';
+import { COUCHES } from './monde/geometrie.js';
 import { REGLAGES } from './reglages.js';
 import { enRadians } from './outils.js';
 import { construireIle } from './monde/construire-ile.js';
@@ -100,6 +101,9 @@ scene.add(dessinTroupe.objet);
 // Tous armés : dans la scène de combat, ils se tirent dessus.
 troupe.bots.forEach((b, n) => b.arsenal.ramasserArme(creerArme(TYPES_ARMES[n % 3]), 2));
 const camera3d = new THREE.PerspectiveCamera(60, 1, 0.1, 1500);
+// La caméra voit les formes détaillées (couche VUE), pas les formes
+// simplifiées réservées aux ombres (voir geometrie.js, COUCHES).
+camera3d.layers.enable(COUCHES.vue);
 const camera = new CameraEpaule(camera3d, monde);
 
 const chantier = construireChantier();
@@ -233,7 +237,7 @@ function dessinerUneImage(n, t) {
   dessinTroupe.animer(1, dt, camera3d.position);
   eclairage.suivre(pieds);
   effets.animer(dt);
-  dessinConstructions.animer(dt);
+  dessinConstructions.animer(dt, pieds);
   ciel.position.copy(camera3d.position);
   rendu.render(scene, camera3d);
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // attend la fin du dessin

@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { QUALITES } from '../qualite.js';
+import { COUCHES } from './geometrie.js';
 
 /** Direction d'où vient le soleil (en haut, à l'est-sud-est). */
 const DIRECTION_SOLEIL = new THREE.Vector3(60, 110, 35).normalize();
@@ -41,6 +42,10 @@ export function creerEclairage(scene, rendu) {
   c.near = 1; c.far = 260;
   soleil.shadow.bias = -0.0005;     // évite les rayures (« acné » d'ombre)
   soleil.shadow.normalBias = 0.035;
+  // Le soleil « voit » aussi la couche des formes simplifiées : ce sont
+  // elles qui projettent l'ombre des arbres, rochers et constructions
+  // (deux à quatre fois moins de triangles à dessiner, voir geometrie.js).
+  c.layers.enable(COUCHES.ombre);
   scene.add(ciel, soleil, soleil.target);
 
   // Taille d'un pixel de la carte d'ombres, en mètres (dépend de la qualité).

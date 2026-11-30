@@ -763,7 +763,7 @@ export function creerPartie(env, { graine = null, difficulte = null } = {}) {
       animerMer(mer, ecume, temps, monde.niveauMer, e.phase === 'montee' || e.finale === 'montee', dt);
       ile.animer(dt, positionAffichee, temps);
       eclairage.suivre(positionAffichee);
-      dessinConstructions.animer(dt);
+      dessinConstructions.animer(dt, positionAffichee);
     },
 
     /** Démonte la partie : tout est retiré de la scène et la mémoire libérée. */

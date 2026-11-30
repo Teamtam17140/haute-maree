@@ -13,6 +13,7 @@ import { creerAleatoire } from '../outils.js';
 import { FORETS, presDUneMaison } from './plan-ile.js';
 import { fusionner, InstancesAnimees, materiauLisse, bosseler, parZones } from './geometrie.js';
 import { creerRessource } from '../recolte.js';
+import { QUALITES } from '../qualite.js';
 
 /**
  * Caractéristiques de chaque essence, pour une taille « 1 ».
@@ -24,9 +25,12 @@ const ESSENCES = {
   sapin: { hauteur: 7.8, tronc: 0.32 },
 };
 
-/** Une palme lisse : longue feuille effilée, pliée en V et qui retombe. */
-function palme() {
-  const g = new THREE.PlaneGeometry(0.75, 2.8, 2, 10).rotateX(-Math.PI / 2).translate(0, 0, 1.4);
+/**
+ * Une palme lisse : longue feuille effilée, pliée en V et qui retombe.
+ * @param {boolean} [simple] - version allégée (5 tronçons au lieu de 10)
+ */
+function palme(simple = false) {
+  const g = new THREE.PlaneGeometry(0.75, 2.8, 2, simple ? 5 : 10).rotateX(-Math.PI / 2).translate(0, 0, 1.4);
   const p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const z = p.getZ(i);
@@ -38,38 +42,54 @@ function palme() {
   return g;
 }
 
-/** Palmier : tronc courbe et lisse, palmes souples, noix de coco. */
-function formePalmier() {
+/*
+ * Chaque essence existe en deux versions (lot 11, fluidité) :
+ *  - détaillée (simple = false) : celle qu'on voit de près ;
+ *  - simplifiée (simple = true) : mêmes volumes, mêmes couleurs, mais
+ *    environ trois fois moins de triangles. Elle projette l'ombre de
+ *    l'arbre (floue de toute façon) et remplace la version détaillée à
+ *    l'écran quand l'arbre est loin, là où la différence ne se voit pas.
+ */
+
+/**
+ * Palmier : tronc courbe et lisse, palmes souples, noix de coco.
+ * @param {boolean} [simple] - version allégée (voir plus haut)
+ */
+function formePalmier(simple = false) {
   const courbe = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0.08, 1.6, 0),
     new THREE.Vector3(0.35, 3.2, 0), new THREE.Vector3(0.8, 5.0, 0),
   ]);
   const morceaux = [
-    { forme: new THREE.TubeGeometry(courbe, 14, 0.17, 10), couleur: '#8a6040', couleurHaut: '#b98f62', variation: 0.1 },
+    { forme: new THREE.TubeGeometry(courbe, simple ? 7 : 14, 0.17, simple ? 6 : 10), couleur: '#8a6040', couleurHaut: '#b98f62', variation: 0.1 },
   ];
   const couronne = [0.82, 5.05, 0];
   for (let k = 0; k < 8; k++) {
     morceaux.push({
-      forme: palme().rotateX(-0.25).rotateY((k / 8) * Math.PI * 2 + 0.2),
+      forme: palme(simple).rotateX(-0.25).rotateY((k / 8) * Math.PI * 2 + 0.2),
       couleur: '#2f8a3e', couleurHaut: '#6cc463', position: couronne,
     });
   }
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI * 2;
     morceaux.push({
-      forme: new THREE.SphereGeometry(0.16, 12, 10), couleur: '#6b4a2b',
+      forme: simple ? new THREE.SphereGeometry(0.16, 6, 4) : new THREE.SphereGeometry(0.16, 12, 10), couleur: '#6b4a2b',
       position: [couronne[0] + Math.cos(a) * 0.2, couronne[1] - 0.22, Math.sin(a) * 0.2],
     });
   }
   return fusionner(morceaux);
 }
 
-/** Feuillu : tronc lisse, gros feuillage en boules bosselées. */
-function formeFeuillu() {
-  const boule = (rayon, graine) => bosseler(new THREE.SphereGeometry(rayon, 14, 10), 0.12, 1.1, graine);
+/**
+ * Feuillu : tronc lisse, gros feuillage en boules bosselées.
+ * @param {boolean} [simple] - version allégée (mêmes bosses, moins de facettes)
+ */
+function formeFeuillu(simple = false) {
+  const [cotes, etages] = simple ? [9, 7] : [14, 10];
+  const boule = (rayon, graine) => bosseler(new THREE.SphereGeometry(rayon, cotes, etages), 0.12, 1.1, graine);
   const vert = { couleur: '#3c8a3a', couleurHaut: '#86d063', variation: 0.07 };
   return fusionner([
-    { forme: new THREE.CylinderGeometry(0.2, 0.34, 3.0, 10, 1), couleur: '#6e4730', couleurHaut: '#9a6a44', position: [0, 1.45, 0], variation: 0.08 },
+    { forme: new THREE.CylinderGeometry(0.2, 0.34, 3.0, simple ? 6 : 10, 1), couleur: '#6e4730', couleurHaut: '#9a6a44', position: [0, 1.45, 0], variation: 0.08 },
     { forme: boule(1.7, 1), position: [0, 4.1, 0], ...vert },
     { forme: boule(1.25, 2), position: [1.05, 4.75, 0.35], ...vert },
     { forme: boule(1.2, 3), position: [-0.95, 4.6, -0.45], ...vert },
@@ -78,15 +98,20 @@ function formeFeuillu() {
   ]);
 }
 
-/** Sapin : tronc lisse et quatre étages de cônes à 16 côtés. */
-function formeSapin() {
+/**
+ * Sapin : tronc lisse et quatre étages de cônes à 16 côtés (8 en version
+ * allégée).
+ * @param {boolean} [simple]
+ */
+function formeSapin(simple = false) {
   const vert = { couleur: '#235f3b', couleurHaut: '#4f9a5a', variation: 0.06 };
+  const [cotes, etages] = simple ? [8, 1] : [16, 2];
   return fusionner([
-    { forme: new THREE.CylinderGeometry(0.18, 0.27, 2.4, 10), couleur: '#6a432c', position: [0, 1.2, 0] },
-    { forme: new THREE.ConeGeometry(1.95, 2.6, 16, 2), position: [0, 3.2, 0], ...vert },
-    { forme: new THREE.ConeGeometry(1.55, 2.4, 16, 2), position: [0, 4.6, 0], ...vert },
-    { forme: new THREE.ConeGeometry(1.12, 2.1, 16, 2), position: [0, 5.9, 0], ...vert },
-    { forme: new THREE.ConeGeometry(0.62, 1.4, 16, 2), position: [0, 7.0, 0], ...vert },
+    { forme: new THREE.CylinderGeometry(0.18, 0.27, 2.4, simple ? 6 : 10), couleur: '#6a432c', position: [0, 1.2, 0] },
+    { forme: new THREE.ConeGeometry(1.95, 2.6, cotes, etages), position: [0, 3.2, 0], ...vert },
+    { forme: new THREE.ConeGeometry(1.55, 2.4, cotes, etages), position: [0, 4.6, 0], ...vert },
+    { forme: new THREE.ConeGeometry(1.12, 2.1, cotes, etages), position: [0, 5.9, 0], ...vert },
+    { forme: new THREE.ConeGeometry(0.62, 1.4, cotes, etages), position: [0, 7.0, 0], ...vert },
   ]);
 }
 
@@ -153,10 +178,14 @@ export function placerArbres(terrain, depart, occupes) {
 /**
  * Crée les arbres : cylindres de collision (récoltables) et dessin.
  * @param {Arbre[]} arbres - résultat de placerArbres()
- * @returns {{cylindres: import('../collisions.js').Cylindre[], objet: THREE.Group, animer: (dt:number) => void}}
+ * @returns {{cylindres: import('../collisions.js').Cylindre[], objet: THREE.Group, animer: (dt:number, pieds?:{x:number,z:number}) => void, reglerDetail: (distance:number) => void}}
  */
 export function creerArbres(arbres) {
   const formes = { palmier: formePalmier(), feuillu: formeFeuillu(), sapin: formeSapin() };
+  const simples = { palmier: formePalmier(true), feuillu: formeFeuillu(true), sapin: formeSapin(true) };
+  // Distance au-delà de laquelle un paquet d'arbres passe en version
+  // allégée (dépend de la qualité : voir reglerDetail).
+  let distanceDetail = QUALITES.haute.distanceDetail;
   const groupe = new THREE.Group();
   const paquets = [];
   const cylindres = [];
@@ -171,7 +200,7 @@ export function creerArbres(arbres) {
     // Un paquet par zone de l'île (voir parZones) : les zones hors de
     // l'écran et hors des ombres ne sont pas dessinées.
     for (const rangs of parZones(liste)) {
-      const paquet = new InstancesAnimees(formes[espece], rangs.length, materiau);
+      const paquet = new InstancesAnimees(formes[espece], rangs.length, materiau, true, simples[espece]);
       rangs.forEach((rang, n) => {
         const a = liste[rang];
         const e = a.echelle;
@@ -188,5 +217,22 @@ export function creerArbres(arbres) {
       groupe.add(paquet.objet);
     }
   }
-  return { cylindres, objet: groupe, animer: (dt) => paquets.forEach((p) => p.animer(dt)) };
+  return {
+    cylindres,
+    objet: groupe,
+    /**
+     * Avance les tremblements et choisit, zone par zone, la version
+     * détaillée (près du joueur) ou allégée (loin) des arbres.
+     * @param {number} dt
+     * @param {{x:number, z:number}} [pieds] - position du joueur
+     */
+    animer(dt, pieds) {
+      for (const p of paquets) {
+        p.animer(dt);
+        if (pieds) p.choisirDetail(pieds.x, pieds.z, distanceDetail);
+      }
+    },
+    /** Change la distance de passage en version allégée (m). */
+    reglerDetail(distance) { distanceDetail = distance; },
+  };
 }

@@ -14,6 +14,7 @@ import { REGLAGES } from '../reglages.js';
 import { creerAleatoire, bruit } from '../outils.js';
 import { presDUneMaison } from './plan-ile.js';
 import { InstancesAnimees, bosseler, parZones } from './geometrie.js';
+import { QUALITES } from '../qualite.js';
 import { creerRessource } from '../recolte.js';
 
 /**
@@ -80,8 +81,9 @@ export function placerRochers(terrain, depart, occupes = []) {
  * @param {number} graine - pour obtenir une forme différente
  * @returns {THREE.BufferGeometry}
  */
-function creerFormeRocher(graine) {
-  const g = bosseler(new THREE.SphereGeometry(1, 20, 13), 0.2, 1.3, graine * 7.1);
+function creerFormeRocher(graine, simple = false) {
+  // Version allégée (lot 11) : mêmes bosses (même graine), moins de facettes.
+  const g = bosseler(simple ? new THREE.SphereGeometry(1, 10, 7) : new THREE.SphereGeometry(1, 20, 13), 0.2, 1.3, graine * 7.1);
   const p = g.getAttribute('position');
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -130,9 +132,11 @@ export function creerRochers(rochers) {
     const liste = rochers.filter((r) => r.forme === forme);
     if (liste.length === 0) continue;
     const forme3d = creerFormeRocher(100 + forme);
+    // Version allégée : ombre portée, et dessin des rochers éloignés.
+    const formeSimple = creerFormeRocher(100 + forme, true);
     // Un paquet par zone de l'île (voir parZones).
     for (const rangs of parZones(liste)) {
-      const paquet = new InstancesAnimees(forme3d, rangs.length, materiau);
+      const paquet = new InstancesAnimees(forme3d, rangs.length, materiau, true, formeSimple);
       rangs.forEach((rang, n) => {
         const r = liste[rang];
         // La forme bosselée déborde un peu de son rayon : on la réduit à 0,95×
@@ -149,5 +153,23 @@ export function creerRochers(rochers) {
       groupe.add(paquet.objet);
     }
   }
-  return { cylindres, objet: groupe, animer: (dt) => paquets.forEach((p) => p.animer(dt)) };
+  let distanceDetail = QUALITES.haute.distanceDetail;
+  return {
+    cylindres,
+    objet: groupe,
+    /**
+     * Avance les tremblements et choisit, zone par zone, la version
+     * détaillée (près du joueur) ou allégée (loin) des rochers.
+     * @param {number} dt
+     * @param {{x:number, z:number}} [pieds] - position du joueur
+     */
+    animer(dt, pieds) {
+      for (const p of paquets) {
+        p.animer(dt);
+        if (pieds) p.choisirDetail(pieds.x, pieds.z, distanceDetail);
+      }
+    },
+    /** Change la distance de passage en version allégée (m). */
+    reglerDetail(distance) { distanceDetail = distance; },
+  };
 }

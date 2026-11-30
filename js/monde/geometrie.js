@@ -10,10 +10,25 @@
  *    rochers, tonneaux…) en une fois (instanciation), tout en permettant
  *    d'en faire TREMBLER un quand on le frappe, de le faire RÉTRÉCIR un peu
  *    à mesure qu'il s'abîme, ou de le faire DISPARAÎTRE.
+ *    Elle peut aussi recevoir une FORME SIMPLIFIÉE (moins de triangles) :
+ *    c'est elle qui projette l'ombre, et elle remplace la forme détaillée
+ *    quand les objets sont loin (lot 11, fluidité).
  */
 
 import * as THREE from 'three';
 import { bruit } from '../outils.js';
+
+/**
+ * « Couches » de dessin (layers de three.js). Chaque objet appartient à
+ * une ou plusieurs couches ; une caméra ne dessine que les objets d'au
+ * moins une de ses couches.
+ *  - couche 0 (par défaut) : vu à l'écran ET projette son ombre ;
+ *  - OMBRE : seulement dans la carte d'ombres (formes simplifiées) ;
+ *  - VUE : seulement à l'écran (formes détaillées, dont l'ombre est
+ *    projetée par leur version simplifiée).
+ * La caméra du joueur voit les couches 0 et VUE ; celle du soleil, 0 et OMBRE.
+ */
+export const COUCHES = { ombre: 1, vue: 2 };
 
 /**
  * @typedef {object} Morceau
@@ -179,13 +194,36 @@ export class InstancesAnimees {
    * @param {number} nombre - nombre d'objets
    * @param {THREE.Material} [materiau]
    * @param {boolean} [ombres] - vrai : projette et reçoit des ombres
+   * @param {THREE.BufferGeometry|null} [formeSimple] - même objet avec moins
+   *        de triangles : il projette l'ombre à la place de la forme
+   *        détaillée, et la remplace à l'écran quand les objets sont loin
+   *        (voir choisirDetail). Même repère et mêmes couleurs que « forme ».
    */
-  constructor(forme, nombre, materiau = materiauLisse(), ombres = true) {
+  constructor(forme, nombre, materiau = materiauLisse(), ombres = true, formeSimple = null) {
     this.objet = new THREE.InstancedMesh(forme, materiau, Math.max(1, nombre));
     this.objet.castShadow = ombres;
     this.objet.receiveShadow = ombres;
     this.objet.count = nombre;
     this.objet.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    /** Version simplifiée (ou null) ; « loin » : c'est elle qu'on voit à l'écran. */
+    this.simple = null;
+    this.loin = false;
+    if (formeSimple && ombres) {
+      // La forme détaillée n'est plus dessinée que pour l'écran…
+      this.objet.layers.set(COUCHES.vue);
+      // … et la simplifiée, pour l'ombre. Elle partage les positions des
+      // objets (même tableau de matrices) : rien à recopier. Rangée « dans »
+      // la forme détaillée, elle suit le même chemin dans la scène (les
+      // appelants n'ajoutent que this.objet).
+      const simple = new THREE.InstancedMesh(formeSimple, materiau, Math.max(1, nombre));
+      simple.instanceMatrix = this.objet.instanceMatrix;
+      simple.count = nombre;
+      simple.castShadow = true;
+      simple.receiveShadow = true;
+      simple.layers.set(COUCHES.ombre);
+      this.objet.add(simple);
+      this.simple = simple;
+    }
     this.bases = [];               // position, rotation, taille de départ de chaque objet
     this.tremblements = new Map(); // objets en train de trembler : index → état
     this._m = new THREE.Matrix4();
@@ -215,6 +253,60 @@ export class InstancesAnimees {
   teinter(index, couleur) {
     this.objet.setColorAt(index, new THREE.Color(couleur));
     this.objet.instanceColor.needsUpdate = true;
+    // La version simplifiée partage les mêmes teintes.
+    if (this.simple) this.simple.instanceColor = this.objet.instanceColor;
+  }
+
+  /**
+   * Change le nombre d'objets dessinés (constructions : il grandit à
+   * chaque pièce posée), pour la forme détaillée et la simplifiée.
+   * @param {number} nombre
+   */
+  fixerNombre(nombre) {
+    this.objet.count = nombre;
+    if (this.simple) this.simple.count = nombre;
+  }
+
+  /**
+   * Recalcule la sphère qui englobe tous les objets du paquet. La carte
+   * graphique s'en sert pour sauter le paquet quand cette sphère est hors
+   * de l'écran (ou hors du carré des ombres). Une marge couvre les objets
+   * qui grossissent un instant (rebond d'apparition, tremblement).
+   * @param {number} [marge] - mètres ajoutés au rayon
+   */
+  recalculerEnveloppe(marge = 1.5) {
+    for (const maillage of [this.objet, this.simple]) {
+      if (!maillage) continue;
+      maillage.computeBoundingSphere();
+      if (maillage.boundingSphere.radius >= 0) maillage.boundingSphere.radius += marge;
+    }
+  }
+
+  /**
+   * Choisit la forme dessinée à l'écran selon la distance du joueur :
+   * détaillée de près, simplifiée au-delà de « distance » (comptée depuis
+   * le bord du paquet, donc tous ses objets sont au moins aussi loin).
+   * Sans effet si le paquet n'a pas de forme simplifiée.
+   * @param {number} x - position du joueur
+   * @param {number} z
+   * @param {number} distance - mètres
+   */
+  choisirDetail(x, z, distance) {
+    if (!this.simple) return;
+    if (!this.objet.boundingSphere) this.objet.computeBoundingSphere();
+    const s = this.objet.boundingSphere;
+    const loin = Math.hypot(s.center.x - x, s.center.z - z) - s.radius > distance;
+    if (loin === this.loin) return;
+    this.loin = loin;
+    // Loin : la forme détaillée n'est plus dessinée du tout (aucune couche),
+    // la simplifiée l'est aussi à l'écran. Ses « enfants » restent parcourus.
+    if (loin) {
+      this.objet.layers.disableAll();
+      this.simple.layers.enable(COUCHES.vue);
+    } else {
+      this.objet.layers.set(COUCHES.vue);
+      this.simple.layers.disable(COUCHES.vue);
+    }
   }
 
   /**

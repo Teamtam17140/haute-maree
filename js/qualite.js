@@ -3,9 +3,11 @@
  * s'adapte toute seule.
  *
  * Deux niveaux, au choix dans l'écran de pause :
- *  - « Haute » : ombres fines, herbe jusqu'à 60 m, image fine ;
+ *  - « Haute » : ombres fines, herbe jusqu'à 60 m, image fine, arbres et
+ *    rochers toujours détaillés à l'écran ;
  *  - « Légère » : ombres moins fines, herbe jusqu'à 35 m, image un peu
- *    moins fine — pour les ordinateurs modestes.
+ *    moins fine, arbres et rochers lointains (au-delà de 40 m) allégés —
+ *    pour les ordinateurs modestes.
  *
  * En plus, la FINESSE D'IMAGE s'adapte : si l'ordinateur n'arrive plus à
  * suivre 60 images par seconde pendant plusieurs secondes, le jeu calcule
@@ -16,10 +18,17 @@
 
 import { borner } from './outils.js';
 
-/** Les deux niveaux de qualité. */
+/**
+ * Les deux niveaux de qualité.
+ * distanceDetail (m) : au-delà, arbres et rochers sont dessinés en version
+ * allégée (comptée depuis le bord de leur zone de 24 m). En Haute :
+ * jamais (Infinity) — Loïc trouvait les arbres lointains allégés moins
+ * beaux. Leur ombre, elle, vient toujours de la version allégée (la
+ * différence ne se voit pas).
+ */
 export const QUALITES = {
-  haute: { nom: 'Haute', ombres: 2048, porteeHerbe: 60, finesseMax: 1.5 },
-  legere: { nom: 'Légère', ombres: 1024, porteeHerbe: 35, finesseMax: 1 },
+  haute: { nom: 'Haute', ombres: 2048, porteeHerbe: 60, finesseMax: 1.5, distanceDetail: Infinity },
+  legere: { nom: 'Légère', ombres: 1024, porteeHerbe: 35, finesseMax: 1, distanceDetail: 40 },
 };
 
 /** Durée visée d'une image (60 images par seconde). */
