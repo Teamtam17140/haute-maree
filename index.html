@@ -145,11 +145,16 @@
         <button id="bouton-defi" class="bouton bouton-defi">Défi du jour</button>
         <button id="bouton-defi-ami" class="lien-defi" aria-expanded="false" aria-controls="form-defi">J'ai reçu un code de défi</button>
         <form id="form-defi" class="form-defi" hidden>
-          <label for="code-defi">Code du défi</label>
-          <input id="code-defi" type="text" placeholder="MAREE-334" autocomplete="off" autocapitalize="characters" maxlength="12" spellcheck="false">
+          <label for="code-defi">Code du défi, ou message reçu</label>
+          <input id="code-defi" type="text" placeholder="MAREE-334" autocomplete="off" maxlength="400" spellcheck="false">
           <button type="submit" class="bouton bouton-secondaire">Jouer ce défi</button>
         </form>
         <p id="message-defi" class="message-carte" role="status"></p>
+        <!-- Les défis de la semaine : meilleur rang de chaque jour (rempli par main.js) -->
+        <div id="semaine-defis" class="semaine-defis" hidden>
+          <p>Tes défis de la semaine</p>
+          <ol></ol>
+        </div>
       </div>
       <p id="records-accueil" class="records-accueil" hidden></p>
       <p class="message-info" data-message role="status" hidden></p>
@@ -229,6 +234,7 @@
       <p id="records-fin" class="records-fin" hidden></p>
       <div id="defi-fin" class="defi-fin" hidden>
         <p id="texte-defi-fin"></p>
+        <p id="ami-defi-fin" class="ami-defi-fin" hidden></p>
         <button id="bouton-copier" class="bouton bouton-secondaire">Copier mon résultat</button>
         <p id="message-copie" class="choix-aide" role="status"></p>
       </div>

@@ -286,6 +286,15 @@ export const REGLAGES = {
     graineRochers: 7,        // change ce nombre pour un autre placement
   },
 
+  /**
+   * Le défi du jour (voir defi.js) : difficulté des bots selon le jour de la
+   * semaine, pour varier le plaisir. Case 0 = dimanche, 1 = lundi… 6 = samedi.
+   * Valeurs possibles : 'facile', 'normal', 'difficile'.
+   */
+  defi: {
+    difficulteParJour: ['difficile', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal'],
+  },
+
   /** La boucle de calcul. */
   physique: {
     pas: 1 / 120,            // calcul par petits pas fixes de 1/120 s

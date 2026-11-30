@@ -805,17 +805,43 @@ kbd.large { padding: 0 12px; }
   border: 2px solid #b9c7d1;
   border-radius: 10px;
   font: 700 1.05rem var(--police);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   min-width: 0;
 }
 .form-defi input:focus-visible { outline: 3px solid var(--ocean); outline-offset: 2px; }
 .form-defi .bouton { width: auto; min-height: 48px; }
 .defi-hud { margin-left: 8px; color: #ffd23f; }
 
+/* Défis de la semaine (accueil) : sept petites cases, aujourd'hui entourée. */
+.semaine-defis { margin-top: 10px; }
+.semaine-defis p { margin: 0 0 6px; font-size: 0.85rem; font-weight: 700; color: var(--texte); }
+.semaine-defis ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jour-defi {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #eef2f5;
+  color: #5b6b78;
+  font-size: 0.75rem;
+}
+.jour-defi strong { font-size: 0.95rem; }
+.jour-defi.joue { background: #eaf6fc; color: var(--ocean-nuit); }
+.jour-defi.aujourdhui { border-color: var(--ocean-nuit); }
+
 /* Défi (écran de fin) : résultat et bouton « Copier ». */
 .defi-fin { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #eaf6fc; }
 .defi-fin p { margin: 0 0 8px; font-weight: 600; color: var(--texte); }
+.defi-fin .ami-defi-fin { color: #9a4a00; }
+.defi-fin .ami-defi-fin.battu { color: #1d7a3a; }
 .defi-fin .choix-aide { margin: 6px 0 0; min-height: 1.2em; }
 
 .sans-script {
