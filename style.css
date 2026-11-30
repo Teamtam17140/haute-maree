@@ -1,0 +1,804 @@
+/*
+ * style.css — L'apparence des écrans et du HUD de Haute Marée.
+ *
+ * Organisation :
+ *  1. Variables de couleur et de taille (« jetons ») : changer une couleur
+ *     ici la change partout.
+ *  2. Base de la page et zone 3D.
+ *  3. HUD (viseur, compteur d'images).
+ *  4. Écrans (cartes centrées, boutons, liste des commandes, interrupteur).
+ *  5. Adaptation aux petits écrans (dès 360 px de large).
+ */
+
+/* 1. Jetons ------------------------------------------------------------- */
+:root {
+  --ocean-nuit: #0b3d5c;      /* bleu profond : textes, fonds sombres */
+  --ocean: #27b5d8;           /* bleu lagon : accents */
+  --ecume: #f4fbff;           /* blanc légèrement bleuté : cartes */
+  --sable: #ffd27d;           /* touche chaude */
+  --corail: #ff6b3d;          /* bouton principal */
+  --corail-fonce: #e0532a;    /* bouton principal survolé / ombre */
+  --texte: #12324a;           /* texte principal (contraste élevé sur --ecume) */
+  --texte-doux: #3e5a70;      /* texte secondaire (contraste > 4,5:1) */
+  --rayon: 20px;
+  --ombre-carte: 0 18px 50px rgba(5, 30, 50, 0.35);
+  --police: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* 2. Base --------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;              /* le jeu occupe tout l'écran, sans défilement */
+  font-family: var(--police);
+  color: var(--texte);
+  /* Fond visible avant l'arrivée de la 3D (ou sans 3D, sur téléphone). */
+  background: linear-gradient(180deg, #3a8fe0 0%, #9fd8f5 55%, #27b5d8 100%);
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+
+[hidden] { display: none !important; }
+
+/* 3. HUD ---------------------------------------------------------------- */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;          /* ne gêne jamais les clics de jeu */
+}
+
+/* Viseur : un petit point blanc cerclé de sombre, lisible sur tout fond. */
+.viseur {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55);
+}
+
+/* Viseur « à portée » : un anneau apparaît autour du point quand on vise
+   un objet récoltable assez proche. */
+.viseur.a-portee {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  background: radial-gradient(circle, #fff 0 2.5px, transparent 3px);
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transition: width 0.08s, height 0.08s, margin 0.08s;
+}
+
+/* Objet visé : nom + jauge des coups restants, juste sous le viseur. */
+.cible {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 22px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px 6px;
+  border-radius: 8px;
+  background: rgba(5, 30, 50, 0.55);
+  color: #fff;
+  font: 700 12px/1.2 var(--police);
+  white-space: nowrap;
+}
+.cible-jauge { display: block; width: 84px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
+.cible-reste { display: block; height: 100%; border-radius: 3px; background: #7ee08a; transition: width 0.12s; }
+
+/* « +8 » qui s'envole de l'objet frappé. */
+.gains { position: absolute; inset: 0; overflow: hidden; }
+.gain {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font: 900 20px/1 var(--police);
+  color: #fff;
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  animation: envol 0.8s ease-out forwards;
+}
+.gain[data-materiau="bois"] { color: #ffd59a; }
+.gain[data-materiau="pierre"] { color: #e8e4de; }
+.gain[data-materiau="metal"] { color: #cfe3f5; }
+@keyframes envol {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
+  15% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -260%) scale(0.95); }
+}
+
+/* Matériaux : en bas à droite, icône + nombre. */
+.materiaux {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.materiaux li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 128px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 10px;
+  background: rgba(5, 30, 50, 0.55);
+  color: #fff;
+  font: 700 15px/1 var(--police);
+}
+.materiaux svg { width: 24px; height: 24px; flex: none; }
+.materiau-nom { flex: 1; font-size: 13px; font-weight: 600; opacity: 0.85; }
+.materiau-nombre { font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 800; }
+.materiaux li.gagne { animation: gagne 0.25s ease-out; }
+@keyframes gagne {
+  40% { transform: scale(1.12); background: rgba(255, 210, 63, 0.55); }
+}
+
+/* Barre d'objets : en bas au centre. */
+.barre-objets {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.barre-objets li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  background: rgba(5, 30, 50, 0.5);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  transition: transform 0.1s, border-color 0.1s;
+}
+.barre-objets li.choisi { border-color: var(--sable); background: rgba(5, 30, 50, 0.72); transform: translateY(-4px); }
+.barre-objets svg { width: 38px; height: 38px; }
+.barre-objets .touche {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  color: #fff;
+  font: 800 11px/1 var(--police);
+  opacity: 0.8;
+}
+
+/* Construction : en bas à gauche, trois cases A / E / R. */
+.construction {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+}
+.construction-titre {
+  margin: 0 0 6px;
+  padding: 3px 8px;
+  width: fit-content;
+  border-radius: 8px;
+  background: rgba(5, 30, 50, 0.55);
+  color: #fff;
+  font: 700 12px/1.3 var(--police);
+}
+.construction-titre.manque { background: rgba(179, 38, 30, 0.8); }
+.barre-construction {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.barre-construction li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: rgba(5, 30, 50, 0.5);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  transition: transform 0.1s, border-color 0.1s;
+}
+.barre-construction li.choisi { border-color: #5fd0ff; background: rgba(5, 30, 50, 0.72); transform: translateY(-4px); }
+.barre-construction svg { width: 32px; height: 32px; }
+.barre-construction .touche { position: absolute; top: 3px; left: 6px; color: #fff; font: 800 11px/1 var(--police); opacity: 0.85; }
+
+/* Message bref au centre de l'écran (« Il te faut 10 matériaux… »). */
+.message-jeu {
+  position: absolute;
+  left: 50%;
+  bottom: 140px; /* au-dessus des jauges de vie et de bouclier */
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(179, 38, 30, 0.88);
+  color: #fff;
+  font: 700 14px/1.35 var(--police);
+  text-align: center;
+  animation: apparition 0.15s ease-out;
+}
+
+/* Viseur d'arme : un cercle dont la taille suit l'écart du tir (variable --ecart). */
+.viseur.arme {
+  --ecart: 12px;
+  width: calc(var(--ecart) * 2);
+  height: calc(var(--ecart) * 2);
+  margin: calc(var(--ecart) * -1) 0 0 calc(var(--ecart) * -1);
+  background: radial-gradient(circle, #fff 0 2px, transparent 2.5px);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+
+/* Marque de touche : une croix en X qui apparaît un instant (jaune pour la tête). */
+.marque-touche {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  opacity: 0;
+  background:
+    linear-gradient(45deg, transparent 44%, #fff 44% 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, #fff 44% 56%, transparent 56%);
+  -webkit-mask: radial-gradient(circle, transparent 0 6px, #000 6.5px);
+  mask: radial-gradient(circle, transparent 0 6px, #000 6.5px);
+}
+.marque-touche.visible { animation: marque 0.22s ease-out; }
+.marque-touche.tete {
+  background:
+    linear-gradient(45deg, transparent 42%, #ffd23f 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, #ffd23f 42% 58%, transparent 58%);
+}
+@keyframes marque { 0% { opacity: 1; transform: scale(1.3); } 100% { opacity: 0; transform: scale(1); } }
+
+/* Chiffres de dégâts (blancs : vie ; bleus : bouclier ; jaunes : tête). */
+.gain.degats { font-size: 22px; color: #fff; animation: envol 0.7s ease-out forwards; }
+.gain.degats.bouclier { color: #8fd3ff; }
+.gain.degats.tete { color: #ffd23f; font-size: 28px; }
+
+/* Invitation à ramasser. */
+.ramasser {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 70px);
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(5, 30, 50, 0.7);
+  color: #fff;
+  font: 700 14px/1.3 var(--police);
+  white-space: nowrap;
+}
+.ramasser kbd { height: 22px; min-width: 22px; font-size: 0.75rem; margin-right: 4px; }
+.ramasser .rarete { font-weight: 800; }
+
+/* Vie et bouclier : deux jauges au-dessus de la barre d'objets. */
+.sante {
+  position: absolute;
+  left: 50%;
+  bottom: 86px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 210px;
+}
+.jauge {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(5, 30, 50, 0.55);
+  overflow: hidden;
+}
+.jauge-remplie { position: absolute; inset: 0 auto 0 0; width: 100%; border-radius: 7px; transition: width 0.15s; }
+.jauge-vie .jauge-remplie { background: linear-gradient(#7ee08a, #3fb45a); }
+.jauge-bouclier .jauge-remplie { background: linear-gradient(#8fd3ff, #3f8fe0); }
+.jauge b {
+  position: absolute;
+  right: 8px;
+  top: 0;
+  color: #fff;
+  font: 800 11px/14px var(--police);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+}
+
+/* Munitions : à droite de la barre d'objets. */
+.munitions {
+  position: absolute;
+  left: calc(50% + 112px);
+  bottom: 18px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(5, 30, 50, 0.55);
+  color: #fff;
+  font: 800 22px/1 var(--police);
+  font-variant-numeric: tabular-nums;
+}
+.munitions span { font-size: 14px; font-weight: 700; opacity: 0.8; }
+.munitions.vide b { color: #ff7b6b; }
+.recharge { position: absolute; left: 8px; right: 8px; bottom: 3px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
+.recharge span { display: block; height: 100%; border-radius: 2px; background: #8fd3ff; }
+
+/* Arme rangée dans la barre d'objets : bordure de la couleur de sa rareté. */
+.barre-objets li.arme { border-color: var(--rarete); box-shadow: inset 0 -6px 12px -6px var(--rarete); }
+.barre-objets li.arme.choisi { border-color: var(--sable); }
+
+/* Marée : compte à rebours en haut au centre (rouge et pulsant pendant une montée). */
+.maree {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: rgba(5, 30, 50, 0.6);
+  color: #fff;
+  font: 800 16px/1.2 var(--police);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.maree-palier { font-size: 12px; font-weight: 700; opacity: 0.8; }
+.maree.alerte { background: rgba(224, 128, 30, 0.85); }
+.maree.montee { background: rgba(179, 38, 30, 0.88); animation: pulse 0.9s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: translateX(-50%) scale(1.06); } }
+
+/* Voile bleu sur les bords de l'écran quand on est dans l'eau. */
+.voile-eau {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(20, 120, 200, 0.55) 100%);
+  transition: opacity 0.25s;
+}
+.voile-eau.actif { opacity: 1; animation: voile 1.2s ease-in-out infinite; }
+@keyframes voile { 50% { opacity: 0.6; } }
+
+/* Écran étroit : le HUD se resserre. */
+@media (max-width: 560px) {
+  .materiaux li { min-width: 0; }
+  .materiau-nom { display: none; }
+  .barre-objets li { width: 46px; height: 46px; }
+  .barre-objets svg { width: 30px; height: 30px; }
+  .sante { width: 150px; bottom: 70px; }
+  .munitions { left: auto; right: 14px; bottom: 140px; }
+  .barre-construction li { width: 40px; height: 40px; }
+  .barre-construction svg { width: 26px; height: 26px; }
+  .construction-titre { display: none; }
+}
+
+/* Compteur d'images : discret, en haut à droite. */
+.fps {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(5, 30, 50, 0.55);
+  color: #fff;
+  font: 600 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+.fps::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: #5fe08a;
+}
+.fps[data-niveau="moyen"]::before { background: #ffc24a; }
+.fps[data-niveau="faible"]::before { background: #ff5a5a; }
+
+/* 4. Écrans ------------------------------------------------------------- */
+.ecran {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;              /* sur très petit écran, on peut défiler */
+  background: radial-gradient(ellipse at center, rgba(11, 61, 92, 0.25), rgba(11, 61, 92, 0.6));
+}
+.ecran-pause {
+  background: rgba(8, 34, 52, 0.55);
+  backdrop-filter: blur(3px);
+  cursor: pointer;               /* un clic n'importe où reprend la partie */
+}
+
+.carte {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px 28px 24px;
+  border-radius: var(--rayon);
+  background: var(--ecume);
+  box-shadow: var(--ombre-carte);
+  text-align: center;
+  cursor: default;
+  animation: apparition 0.18s ease-out;
+}
+@keyframes apparition {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.logo { width: 96px; height: 60px; display: block; margin: 0 auto 4px; }
+.icone { width: 64px; height: 64px; color: var(--ocean-nuit); margin-bottom: 4px; }
+
+h1, h2 { margin: 0; color: var(--ocean-nuit); line-height: 1.1; }
+h1 {
+  font-size: clamp(2.1rem, 9vw, 2.9rem);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-shadow: 0 3px 0 var(--sable);
+}
+h2 { font-size: 1.75rem; font-weight: 800; margin-bottom: 18px; }
+.sous-titre { margin: 8px 0 22px; color: var(--texte-doux); font-weight: 600; }
+.carte p { line-height: 1.5; }
+
+/* Boutons : grands (≥ 48 px de haut), faciles à toucher. */
+.bouton {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 14px;
+  font: 800 1.25rem/1 var(--police);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s;
+}
+.bouton-principal {
+  background: var(--corail);
+  color: #fff;
+  box-shadow: 0 5px 0 var(--corail-fonce);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+}
+.bouton-principal:hover:not(:disabled) { background: #ff7d55; }
+.bouton-principal:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--corail-fonce); }
+.bouton:focus-visible { outline: 3px solid var(--ocean); outline-offset: 3px; }
+.bouton:disabled { background: #b9c7d1; box-shadow: 0 5px 0 #98a8b4; cursor: progress; }
+
+.message-info {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff3d6;
+  color: #6b4500;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+/* Liste des commandes. */
+.commandes dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 22px 0 0;
+}
+.commandes dl > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: #e3f3fb;
+}
+.commandes dt { display: flex; gap: 4px; }
+.commandes dd { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--texte-doux); }
+
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: #fff;
+  border: 1px solid #b7cfdd;
+  box-shadow: 0 2px 0 #b7cfdd;
+  font: 700 0.85rem/1 var(--police);
+  color: var(--ocean-nuit);
+}
+kbd.large { padding: 0 12px; }
+
+.astuce { margin: 18px 0 0; font-size: 0.9rem; color: var(--texte-doux); }
+.astuce kbd { height: 22px; min-width: 22px; font-size: 0.75rem; }
+
+/* Liste compacte des commandes dans la pause (4 colonnes sur grand écran). */
+.commandes-compactes dl { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.commandes-compactes dl > div { padding: 8px 4px; }
+.commandes-compactes dd { font-size: 0.8rem; }
+
+/* Bloc des réglages de la pause. */
+.reglages {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #d3e6f0;
+  text-align: left;
+}
+.reglages h3 {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-doux);
+}
+
+/* Curseur (glissière de valeur), zone tactile ≥ 44 px. */
+.curseur { display: block; padding: 6px 0; font-weight: 600; color: var(--texte); }
+.curseur-titre { display: flex; justify-content: space-between; gap: 12px; }
+.curseur output { font-variant-numeric: tabular-nums; color: var(--ocean-nuit); font-weight: 800; }
+.curseur input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--corail);
+  cursor: pointer;
+}
+
+/* Interrupteur (case à cocher en forme de glissière), zone tactile ≥ 44 px. */
+.interrupteur {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  position: relative;            /* la vraie case (invisible) reste dans la ligne */
+  font-weight: 600;
+  color: var(--texte);
+  cursor: pointer;
+  user-select: none;
+}
+.interrupteur input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.interrupteur-piste {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border-radius: 13px;
+  background: #b9c7d1;
+  transition: background-color 0.15s;
+}
+.interrupteur-piste::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+.interrupteur input:checked + .interrupteur-piste { background: var(--ocean); }
+.interrupteur input:checked + .interrupteur-piste::after { transform: translateX(20px); }
+.interrupteur input:focus-visible + .interrupteur-piste { outline: 3px solid var(--ocean); outline-offset: 2px; }
+
+/* Choix de la qualité : deux gros boutons côte à côte (zone tactile ≥ 44 px). */
+.choix-qualite { margin: 6px 0 0; padding: 0; border: 0; }
+.choix-qualite legend { padding: 0; font-weight: 600; color: var(--texte); }
+.choix-boutons { display: flex; gap: 8px; margin-top: 6px; }
+.choix-boutons label { flex: 1; position: relative; cursor: pointer; }
+.choix-boutons input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.choix-boutons span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 2px solid #b9c7d1;
+  background: #fff;
+  font-weight: 700;
+  color: var(--texte);
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+/* Bleu profond (et non lagon) : texte blanc bien lisible (contraste > 10). */
+.choix-boutons input:checked + span { background: var(--ocean-nuit); border-color: var(--ocean-nuit); color: #fff; }
+.choix-boutons input:focus-visible + span { outline: 3px solid var(--ocean); outline-offset: 2px; }
+.choix-aide { margin: 6px 0 0; font-size: 0.85rem; color: var(--texte-doux); }
+
+/* Difficulté sur l'accueil : centrée, sous le bouton Jouer. */
+.choix-difficulte { margin: 14px auto 4px; max-width: 420px; text-align: center; }
+
+/* Annonces des éliminations, en haut à droite sous le compteur d'images. */
+.annonces {
+  position: absolute;
+  top: 40px;
+  right: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: min(360px, 60vw);
+}
+.annonces li {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(5, 30, 50, 0.62);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.85rem;
+  animation: annonce 5s ease-out forwards;
+}
+.annonces li.moi { background: rgba(214, 72, 40, 0.88); }
+@keyframes annonce {
+  0% { opacity: 0; transform: translateX(12px); }
+  6%, 80% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+
+/* Liseré rouge autour du viseur, tourné vers le tireur. */
+.alerte-tir {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+.alerte-tir span {
+  position: absolute;
+  left: -70px;
+  top: -150px;
+  width: 140px;
+  height: 36px;
+  border-radius: 50% 50% 0 0;
+  border-top: 7px solid rgba(235, 50, 40, 0.9);
+  filter: drop-shadow(0 0 6px rgba(235, 50, 40, 0.8));
+}
+.alerte-tir.visible { animation: alerte-tir 1s ease-out forwards; }
+@keyframes alerte-tir { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Personnages restants, en haut à gauche. */
+.restants {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(5, 30, 50, 0.6);
+  color: #fff;
+  font: 700 15px/1.2 var(--police);
+}
+.restants strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+
+/* Écran de fin : rang en gros, statistiques en grille. */
+.ecran-fin .carte { position: relative; z-index: 1; }
+/* Les confettis tombent derrière la carte : le texte reste lisible. */
+.confettis { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.rang-fin {
+  margin: 0;
+  font: 900 3.2rem/1 var(--police);
+  color: var(--corail);
+  text-shadow: 0 3px 0 rgba(11, 61, 92, 0.15);
+}
+.ecran-fin.victoire .rang-fin { color: #a87400; } /* or foncé : lisible sur fond blanc */
+.stats-fin {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+.stats-fin div { padding: 8px 6px; border-radius: 10px; background: #eaf6fc; }
+.stats-fin dt { font-size: 0.8rem; color: var(--texte-doux); }
+.stats-fin dd { margin: 2px 0 0; font-weight: 800; font-size: 1.15rem; color: var(--ocean-nuit); font-variant-numeric: tabular-nums; }
+.records-fin, .records-accueil { margin: 8px 0 0; font-size: 0.9rem; color: var(--texte-doux); }
+.records-fin strong { color: #b35c00; }
+
+/* Bouton secondaire : blanc cerclé de bleu profond (moins mis en avant). */
+.bouton-secondaire {
+  background: #fff;
+  color: var(--ocean-nuit);
+  box-shadow: inset 0 0 0 2px var(--ocean-nuit), 0 4px 0 #b9c7d1;
+  font-size: 1.05rem;
+  min-height: 48px;
+}
+.bouton-secondaire:hover:not(:disabled) { background: #eef7fb; }
+.bouton-secondaire:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--ocean-nuit), 0 1px 0 #b9c7d1; }
+#bouton-commandes { margin-top: 14px; }
+
+/* Deux boutons côte à côte (carte, fin de partie) ; empilés sur écran étroit. */
+.boutons-carte { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 14px; align-items: end; }
+@media (max-width: 380px) { .boutons-carte { grid-template-columns: 1fr; } }
+
+/* Carte d'atterrissage : aussi large que possible, toujours carrée. */
+.carte-large { max-width: 560px; }
+.ecran-carte .sous-titre { margin-bottom: 12px; }
+.carte-ile {
+  display: block;
+  width: 100%;
+  max-width: min(100%, 62vh);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 2px rgba(11, 61, 92, 0.25);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.message-carte { min-height: 1.5em; margin: 8px 0 0; font-weight: 700; color: #b3261e; }
+
+/* Mini-carte, en haut à gauche sous « Restants ». */
+.mini-carte {
+  position: absolute;
+  top: 50px;
+  left: 12px;
+  width: 132px;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(5, 30, 50, 0.6);
+}
+.mini-carte canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; }
+.legende-carte { margin: 4px 2px 0; color: #fff; font: 600 11px/1.2 var(--police); display: flex; align-items: center; gap: 5px; }
+.legende-carte .rayures {
+  width: 12px; height: 12px; border-radius: 3px; flex: none;
+  background: repeating-linear-gradient(45deg, #ff8c28 0 3px, #86cf63 3px 6px);
+}
+@media (max-width: 560px) { .mini-carte { width: 96px; } .legende-carte { display: none; } }
+
+.sans-script {
+  position: fixed;
+  inset: auto 16px 16px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--ecume);
+  text-align: center;
+}
+
+/* 5. Petits écrans ------------------------------------------------------ */
+@media (max-width: 420px) {
+  .carte { padding: 22px 16px 18px; }
+  h2 { font-size: 1.5rem; }
+  .commandes dl { gap: 8px; }
+  .commandes-compactes dl { grid-template-columns: 1fr 1fr; }
+}
+
+/* Écran peu haut (portable 1366×768) : la pause reste visible d'un coup d'œil. */
+@media (max-height: 800px) and (min-width: 421px) {
+  .ecran-pause .carte { padding-top: 20px; padding-bottom: 16px; }
+  .ecran-pause h2 { margin-bottom: 12px; }
+}
+
+/* Moins d'animations pour qui l'a demandé dans son système. */
+@media (prefers-reduced-motion: reduce) {
+  .carte { animation: none; }
+  .bouton, .interrupteur-piste, .interrupteur-piste::after { transition: none; }
+}

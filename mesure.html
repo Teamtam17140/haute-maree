@@ -1,0 +1,58 @@
+<!doctype html>
+<!--
+  mesure.html — Mesure de la fluidité, à lancer sur l'ordinateur où l'on
+  joue (http://localhost:8000/mesure.html).
+
+  La page rejoue toujours le même parcours chargé (plage, village, forêt,
+  constructions, sommet, marée haute), avec des tirs, et affiche pour
+  chaque scène le temps de calcul d'une image. Sous 16,7 ms, le jeu tient
+  60 images par seconde.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mesure de fluidité · Haute Marée</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .panneau-mesure {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      width: min(420px, calc(100% - 24px));
+      max-height: calc(100% - 24px);
+      overflow-y: auto;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(244, 251, 255, 0.95);
+      box-shadow: var(--ombre-carte);
+      font-size: 0.95rem;
+    }
+    .panneau-mesure h1 { font-size: 1.2rem; margin: 0 0 6px; text-shadow: none; }
+    .panneau-mesure p { margin: 6px 0; color: var(--texte-doux); }
+    .panneau-mesure .bouton { min-height: 48px; font-size: 1.05rem; margin: 10px 0 4px; }
+    .panneau-mesure label { display: flex; gap: 8px; align-items: center; min-height: 44px; font-weight: 600; }
+    .panneau-mesure select { min-height: 40px; font: inherit; border-radius: 8px; padding: 0 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 5px 4px; text-align: left; border-bottom: 1px solid #d3e6f0; }
+    td.nombre { text-align: right; }
+    .bon { color: #11713a; font-weight: 800; }
+    .moyen { color: #9a5b00; font-weight: 800; }
+    .faible { color: #b3261e; font-weight: 800; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Scène de mesure"></canvas>
+  <div class="panneau-mesure">
+    <h1>Mesure de fluidité</h1>
+    <p>Laisse cette fenêtre au premier plan, en plein écran (F11), et ne touche à rien pendant la mesure (environ 30 secondes).</p>
+    <label>Qualité <select id="qualite"><option value="haute">Haute</option><option value="legere">Légère</option></select></label>
+    <button id="lancer" class="bouton bouton-principal" disabled>Préparation…</button>
+    <div id="resultats" role="status"></div>
+  </div>
+  <script type="module" src="js/mesure.js"></script>
+</body>
+</html>

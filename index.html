@@ -1,0 +1,294 @@
+<!doctype html>
+<!--
+  index.html — La page du jeu Haute Marée.
+
+  Elle contient :
+   - la zone de dessin 3D (<canvas>) ;
+   - le HUD (informations affichées pendant la partie) ;
+   - les écrans posés par-dessus : accueil, pause, « clavier et souris
+     requis », erreur ;
+   - le chargement du code (js/main.js), qui démarre tout.
+
+  « importmap » : indique au navigateur que le mot « three » désigne la copie
+  locale de Three.js rangée dans vendor/. Rien n'est chargé depuis Internet.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b3d5c">
+  <title>Haute Marée</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b3d5c'/%3E%3Cpath d='M4 20c4-4 8 4 12 0s8 4 12 0v8H4z' fill='%2327b5d8'/%3E%3Cpath d='M10 18l6-10 6 10z' fill='%237ccf5a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Vue 3D de l'île"></canvas>
+
+  <!-- HUD : visible uniquement pendant la partie -->
+  <div id="hud" hidden>
+    <!-- Voile bleu au bord de l'écran quand on est dans l'eau (on perd de la vie) -->
+    <div id="voile-eau" class="voile-eau" aria-hidden="true"></div>
+    <!-- Marée : compte à rebours toujours visible, en haut au centre -->
+    <div id="maree" class="maree" role="status">
+      <span id="maree-texte">La marée monte dans 1:30</span>
+      <span id="maree-palier" class="maree-palier">Palier 1 / 5</span>
+    </div>
+    <div id="viseur" class="viseur" aria-hidden="true"></div>
+    <!-- Objet visé : nom et coups restants (apparaît quand on vise un objet récoltable) -->
+    <div id="cible" class="cible" hidden>
+      <span id="cible-nom" class="cible-nom"></span>
+      <span class="cible-jauge"><span id="cible-reste" class="cible-reste"></span></span>
+    </div>
+    <div id="gains" class="gains" aria-hidden="true"></div>
+    <div id="fps" class="fps" data-niveau="bon" title="Images par seconde">-- i/s</div>
+    <!-- Personnages encore en jeu (le joueur compris) -->
+    <div id="restants" class="restants" role="status">Restants : <strong id="restants-nombre">11</strong></div>
+    <!-- Mini-carte : où l'on est, et ce que la prochaine montée va engloutir -->
+    <div class="mini-carte">
+      <canvas id="mini-carte" width="192" height="192" role="img" aria-label="Mini-carte : ta position et les zones bientôt inondées"></canvas>
+      <p class="legende-carte"><span class="rayures" aria-hidden="true"></span> bientôt sous l'eau</p>
+    </div>
+    <!-- Annonces des éliminations (3 lignes au plus) -->
+    <ol id="annonces" class="annonces" aria-live="polite"></ol>
+    <!-- Liseré rouge : d'où vient le tir qui vient de te toucher -->
+    <div id="alerte-tir" class="alerte-tir" aria-hidden="true"><span></span></div>
+
+    <!-- Matériaux récoltés -->
+    <ul class="materiaux" aria-label="Matériaux">
+      <li data-materiau="bois">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2" fill="#a8784a"/><ellipse cx="19" cy="12" rx="3" ry="5" fill="#e4c08a"/><ellipse cx="19" cy="12" rx="1.4" ry="2.4" fill="none" stroke="#a8784a" stroke-width="1"/></svg>
+        <span class="materiau-nom">Bois</span><span class="materiau-nombre" data-nombre="bois">0</span>
+      </li>
+      <li data-materiau="pierre">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 L7 7 L14 4 L20 9 L21 16 L15 20 L8 20 Z" fill="#a39d94"/><path d="M7 7 L14 4 L13 11 Z" fill="#c4bfb7"/></svg>
+        <span class="materiau-nom">Pierre</span><span class="materiau-nombre" data-nombre="pierre">0</span>
+      </li>
+      <li data-materiau="metal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L20 7.5 V16.5 L12 21 L4 16.5 V7.5 Z" fill="#8b929a"/><circle cx="12" cy="12" r="3.4" fill="#5d646c"/><circle cx="12" cy="12" r="1.6" fill="#b8c0c8"/></svg>
+        <span class="materiau-nom">Métal</span><span class="materiau-nombre" data-nombre="metal">0</span>
+      </li>
+    </ul>
+
+    <!-- Construction : A = mur, E = rampe, R = plateforme (coût et matériau utilisé) -->
+    <div class="construction" aria-label="Construction">
+      <p class="construction-titre">Construire · <span id="materiau-construction">Bois</span> · 10</p>
+      <ol class="barre-construction">
+        <li data-piece="mur" title="Mur">
+          <span class="touche">A</span>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="7" width="22" height="19" rx="2.5" fill="#c9965c"/><path d="M10.5 7v19M16 7v19M21.5 7v19" stroke="#8a5e36" stroke-width="1.6"/></svg>
+        </li>
+        <li data-piece="rampe" title="Rampe">
+          <span class="touche">E</span>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 26 L28 8 L28 13 L10.5 26 Z" fill="#c9965c"/><path d="M4 26H28" stroke="#ffffff" stroke-width="1.6" opacity="0.6"/></svg>
+        </li>
+        <li data-piece="plateforme" title="Plateforme">
+          <span class="touche">R</span>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 17 L16 11 L29 17 L16 23 Z" fill="#c9965c"/><path d="M9.5 14 L22.5 20M16 11 L16 23" stroke="#8a5e36" stroke-width="1.4"/></svg>
+        </li>
+      </ol>
+    </div>
+    <div id="message-jeu" class="message-jeu" role="status" hidden></div>
+
+    <!-- Marque de touche (apparaît un instant sur le viseur quand un tir touche une cible) -->
+    <div id="marque-touche" class="marque-touche" aria-hidden="true"></div>
+
+    <!-- Invitation à ramasser l'objet le plus proche -->
+    <div id="ramasser" class="ramasser" hidden><kbd>F</kbd> <span id="ramasser-texte"></span></div>
+
+    <!-- Vie et bouclier, au-dessus de la barre d'objets -->
+    <div class="sante" aria-label="Santé">
+      <div class="jauge jauge-bouclier"><span id="barre-bouclier" class="jauge-remplie"></span><b id="valeur-bouclier">0</b></div>
+      <div class="jauge jauge-vie"><span id="barre-vie" class="jauge-remplie"></span><b id="valeur-vie">100</b></div>
+    </div>
+
+    <!-- Munitions de l'arme en main : chargeur / réserve, et jauge de recharge -->
+    <div id="munitions" class="munitions" hidden>
+      <b id="munitions-chargeur">0</b><span id="munitions-reserve">/ 0</span>
+      <span id="recharge" class="recharge" hidden><span id="recharge-progres"></span></span>
+    </div>
+
+    <!-- Barre d'objets : 1 = pioche, 2 et 3 = vides (armes au lot 4) -->
+    <ol class="barre-objets" aria-label="Objets en main">
+      <li data-emplacement="1" class="choisi">
+        <span class="touche">1</span>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 8 Q16 1 26 8 L24 10 Q16 5 8 10 Z" fill="#b8c0c8"/><rect x="14.6" y="7" width="2.8" height="21" rx="1.2" fill="#8a5a3c"/></svg>
+      </li>
+      <li data-emplacement="2"><span class="touche">2</span></li>
+      <li data-emplacement="3"><span class="touche">3</span></li>
+    </ol>
+  </div>
+
+  <!-- Écran d'accueil -->
+  <section id="ecran-accueil" class="ecran" aria-labelledby="titre-accueil">
+    <div class="carte">
+      <svg class="logo" viewBox="0 0 64 40" aria-hidden="true">
+        <path d="M14 30 L32 4 L50 30 Z" fill="#7ccf5a"/>
+        <path d="M26 13 L32 4 L38 13 L35 15 L32 12 L29 15 Z" fill="#fff"/>
+        <path d="M0 28 C8 22 16 34 24 28 S40 34 48 28 S60 24 64 28 V40 H0 Z" fill="#27b5d8"/>
+      </svg>
+      <h1 id="titre-accueil">Haute Marée</h1>
+      <p class="sous-titre">Dix adversaires, une île, la mer qui monte&nbsp;: sois le dernier au-dessus des flots&nbsp;!</p>
+      <button id="bouton-jouer" class="bouton bouton-principal" data-principal disabled>Chargement…</button>
+      <fieldset class="choix-qualite choix-difficulte">
+        <legend>Difficulté des adversaires</legend>
+        <div class="choix-boutons">
+          <label><input type="radio" name="difficulte" value="facile"><span>Facile</span></label>
+          <label><input type="radio" name="difficulte" value="normal"><span>Normal</span></label>
+          <label><input type="radio" name="difficulte" value="difficile"><span>Difficile</span></label>
+        </div>
+      </fieldset>
+      <p id="records-accueil" class="records-accueil" hidden></p>
+      <p class="message-info" data-message role="status" hidden></p>
+      <button id="bouton-commandes" class="bouton bouton-secondaire" aria-expanded="false" aria-controls="commandes-accueil">Commandes</button>
+      <div id="commandes-accueil" class="commandes" data-commandes hidden></div>
+      <p class="astuce">La souris est capturée pendant la partie. <kbd>Échap</kbd> la libère et met en pause.</p>
+    </div>
+  </section>
+
+  <!-- Écran de pause -->
+  <section id="ecran-pause" class="ecran ecran-pause" aria-labelledby="titre-pause" hidden>
+    <div class="carte">
+      <h2 id="titre-pause">Pause</h2>
+      <button id="bouton-reprendre" class="bouton bouton-principal" data-principal>Reprendre</button>
+      <p class="message-info" data-message role="status" hidden></p>
+      <div class="commandes commandes-compactes" data-commandes></div>
+
+      <!-- Réglages : mémorisés dans le navigateur (voir preferences.js) -->
+      <div class="reglages">
+        <h3>Réglages</h3>
+        <label class="curseur">
+          <span class="curseur-titre">Sensibilité de la souris <output id="valeur-sensibilite" for="option-sensibilite">1,0×</output></span>
+          <input type="range" id="option-sensibilite" min="0.3" max="3" step="0.1">
+        </label>
+        <label class="curseur">
+          <span class="curseur-titre">Volume <output id="valeur-volume" for="option-volume">70 %</output></span>
+          <input type="range" id="option-volume" min="0" max="1" step="0.05">
+        </label>
+        <label class="curseur">
+          <span class="curseur-titre">Musique <output id="valeur-musique" for="option-musique">50 %</output></span>
+          <input type="range" id="option-musique" min="0" max="1" step="0.05">
+        </label>
+        <label class="interrupteur">
+          <span>Inverser la souris (haut / bas)</span>
+          <input type="checkbox" id="option-inverser">
+          <span class="interrupteur-piste" aria-hidden="true"></span>
+        </label>
+        <fieldset class="choix-qualite">
+          <legend>Qualité de l'image</legend>
+          <div class="choix-boutons">
+            <label><input type="radio" name="qualite" value="haute"><span>Haute</span></label>
+            <label><input type="radio" name="qualite" value="legere"><span>Légère</span></label>
+          </div>
+          <p class="choix-aide">« Légère » : ombres moins fines et herbe moins lointaine, pour les ordinateurs qui saccadent.</p>
+        </fieldset>
+        <label class="interrupteur">
+          <span>Afficher les images par seconde</span>
+          <input type="checkbox" id="option-fps">
+          <span class="interrupteur-piste" aria-hidden="true"></span>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Carte : choisir où atterrir en parapluie -->
+  <section id="ecran-carte" class="ecran ecran-carte" aria-labelledby="titre-carte" hidden>
+    <div class="carte carte-large">
+      <h2 id="titre-carte">Où veux-tu atterrir ?</h2>
+      <p class="sous-titre">Touche un endroit de l'île. Pendant la descente, tu pourras te diriger avec Z&nbsp;Q&nbsp;S&nbsp;D.</p>
+      <canvas id="carte-ile" class="carte-ile" width="512" height="512" role="img" aria-label="Carte de l'île vue de dessus : touche l'endroit où atterrir"></canvas>
+      <p id="message-carte" class="message-carte" role="status"></p>
+      <div class="boutons-carte">
+        <button id="bouton-hasard" class="bouton bouton-secondaire">Au hasard</button>
+        <button id="bouton-sauter" class="bouton bouton-principal" data-principal>Sauter ici</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Écran de fin de partie : victoire ou défaite, statistiques, records -->
+  <section id="ecran-fin" class="ecran ecran-fin" aria-labelledby="titre-fin" hidden>
+    <canvas id="confettis" class="confettis" aria-hidden="true" hidden></canvas>
+    <div class="carte">
+      <p id="rang-fin" class="rang-fin">1er</p>
+      <h2 id="titre-fin">Dernier au-dessus des flots !</h2>
+      <p id="sous-titre-fin" class="sous-titre"></p>
+      <dl id="stats-fin" class="stats-fin"></dl>
+      <p id="records-fin" class="records-fin" hidden></p>
+      <div class="boutons-carte">
+        <button id="bouton-accueil" class="bouton bouton-secondaire">Accueil</button>
+        <button id="bouton-rejouer" class="bouton bouton-principal" data-principal>Rejouer</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Écran pour téléphone / tablette sans clavier -->
+  <section id="ecran-tactile" class="ecran" aria-labelledby="titre-tactile" hidden>
+    <div class="carte">
+      <svg class="icone" viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="3" y="12" width="30" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="3"/>
+        <path d="M9 19h3M15 19h3M21 19h3M27 19h1M9 25h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <rect x="35" y="14" width="10" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="3"/>
+        <path d="M40 14v6" stroke="currentColor" stroke-width="3"/>
+      </svg>
+      <h2 id="titre-tactile">Clavier et souris requis</h2>
+      <p>Haute Marée se joue sur un <strong>ordinateur</strong>, avec un clavier et une souris.</p>
+      <p>Ouvre cette page sur un ordinateur pour jouer. Les commandes tactiles arriveront dans une prochaine version.</p>
+    </div>
+  </section>
+
+  <!-- Écran d'erreur -->
+  <section id="ecran-erreur" class="ecran" aria-labelledby="titre-erreur" hidden>
+    <div class="carte">
+      <h2 id="titre-erreur">Le jeu ne peut pas démarrer</h2>
+      <p id="message-erreur" role="alert"></p>
+    </div>
+  </section>
+
+  <!-- Liste des commandes, recopiée dans l'accueil et la pause -->
+  <template id="modele-commandes">
+    <dl>
+      <div><dt><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Se déplacer</dd></div>
+      <div><dt><kbd class="large">Espace</kbd></dt><dd>Sauter</dd></div>
+      <div><dt><kbd class="large">Souris</kbd></dt><dd>Regarder autour</dd></div>
+      <div><dt><kbd class="large">Clic gauche</kbd></dt><dd>Pioche, tir, pose</dd></div>
+      <div><dt><kbd class="large">Clic droit</kbd></dt><dd>Viser</dd></div>
+      <div><dt><kbd>F</kbd><kbd>X</kbd></dt><dd>Ramasser, recharger</dd></div>
+      <div><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>Objet en main (ou molette)</dd></div>
+      <div><dt><kbd>A</kbd><kbd>E</kbd><kbd>R</kbd></dt><dd>Mur, rampe, plateforme</dd></div>
+      <div><dt><kbd class="large">Échap</kbd></dt><dd>Pause</dd></div>
+    </dl>
+  </template>
+
+  <noscript>
+    <p class="sans-script">Haute Marée a besoin de JavaScript. Active-le dans ton navigateur pour jouer.</p>
+  </noscript>
+
+  <!--
+    Garde-fou : si la page est ouverte par un double-clic (adresse « file:// »),
+    le navigateur refuse de charger les modules du jeu. On explique alors quoi
+    faire au lieu de rester bloqué sur « Chargement… ».
+  -->
+  <script>
+    (function verifierLancement() {
+      function montrerErreur(texte) {
+        document.getElementById('message-erreur').textContent = texte;
+        document.getElementById('ecran-accueil').hidden = true;
+        document.getElementById('ecran-erreur').hidden = false;
+      }
+      if (location.protocol === 'file:') {
+        montrerErreur('La page a été ouverte directement. Lance plutôt le jeu avec le fichier « lancer-le-jeu.bat » (double-clic), ou suis les étapes du README.');
+        return;
+      }
+      // Si le jeu n'a pas démarré au bout de 10 secondes, on le dit.
+      setTimeout(function () {
+        if (!window.hauteMareePret) {
+          montrerErreur('Le chargement a échoué. Recharge la page (touche F5). Si le problème continue, vérifie que le dossier « vendor/three » est bien présent.');
+        }
+      }, 10000);
+    })();
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
