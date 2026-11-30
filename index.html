@@ -45,7 +45,7 @@
     <div id="gains" class="gains" aria-hidden="true"></div>
     <div id="fps" class="fps" data-niveau="bon" title="Images par seconde">-- i/s</div>
     <!-- Personnages encore en jeu (le joueur compris) -->
-    <div id="restants" class="restants" role="status">Restants : <strong id="restants-nombre">11</strong></div>
+    <div id="restants" class="restants" role="status">Restants : <strong id="restants-nombre">11</strong><span id="defi-hud" class="defi-hud" hidden></span></div>
     <!-- Mini-carte : où l'on est, et ce que la prochaine montée va engloutir -->
     <div class="mini-carte">
       <canvas id="mini-carte" width="192" height="192" role="img" aria-label="Mini-carte : ta position et les zones bientôt inondées"></canvas>
@@ -140,6 +140,17 @@
           <label><input type="radio" name="difficulte" value="difficile"><span>Difficile</span></label>
         </div>
       </fieldset>
+      <!-- Défi : même départ pour tous, puis on compare les résultats -->
+      <div class="bloc-defi">
+        <button id="bouton-defi" class="bouton bouton-defi">Défi du jour</button>
+        <button id="bouton-defi-ami" class="lien-defi" aria-expanded="false" aria-controls="form-defi">J'ai reçu un code de défi</button>
+        <form id="form-defi" class="form-defi" hidden>
+          <label for="code-defi">Code du défi</label>
+          <input id="code-defi" type="text" placeholder="MAREE-334" autocomplete="off" autocapitalize="characters" maxlength="12" spellcheck="false">
+          <button type="submit" class="bouton bouton-secondaire">Jouer ce défi</button>
+        </form>
+        <p id="message-defi" class="message-carte" role="status"></p>
+      </div>
       <p id="records-accueil" class="records-accueil" hidden></p>
       <p class="message-info" data-message role="status" hidden></p>
       <button id="bouton-commandes" class="bouton bouton-secondaire" aria-expanded="false" aria-controls="commandes-accueil">Commandes</button>
@@ -216,6 +227,11 @@
       <p id="sous-titre-fin" class="sous-titre"></p>
       <dl id="stats-fin" class="stats-fin"></dl>
       <p id="records-fin" class="records-fin" hidden></p>
+      <div id="defi-fin" class="defi-fin" hidden>
+        <p id="texte-defi-fin"></p>
+        <button id="bouton-copier" class="bouton bouton-secondaire">Copier mon résultat</button>
+        <p id="message-copie" class="choix-aide" role="status"></p>
+      </div>
       <div class="boutons-carte">
         <button id="bouton-accueil" class="bouton bouton-secondaire">Accueil</button>
         <button id="bouton-rejouer" class="bouton bouton-principal" data-principal>Rejouer</button>

@@ -83,6 +83,46 @@ export function ajouterResultat(records, resultat) {
   return { records: r, nouveaux };
 }
 
+const CLE_DEFIS = 'hauteMaree.defis';
+
+/**
+ * Meilleurs résultats sur chaque défi : { "334": {rang, total, eliminations, temps}, … }.
+ * @param {Storage} [stockage]
+ */
+export function lireDefis(stockage = globalThis.localStorage) {
+  try {
+    const lu = JSON.parse(stockage.getItem(CLE_DEFIS) || '{}');
+    return lu && typeof lu === 'object' && !Array.isArray(lu) ? lu : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Retient le résultat d'un défi s'il est meilleur que le précédent. On ne
+ * garde que les 60 derniers défis joués (deux mois).
+ * @param {number} numero
+ * @param {{rang:number, total:number, eliminations:number, temps:number}} resultat
+ * @param {(a:object, b:object) => boolean} meilleurQue
+ * @param {Storage} [stockage]
+ * @returns {{meilleur: object, nouveau: boolean}}
+ */
+export function enregistrerDefi(numero, resultat, meilleurQue, stockage = globalThis.localStorage) {
+  const defis = lireDefis(stockage);
+  const ancien = defis[numero];
+  const r = { rang: resultat.rang, total: resultat.total, eliminations: resultat.eliminations, temps: resultat.temps };
+  const nouveau = meilleurQue(r, ancien);
+  if (nouveau) defis[numero] = r;
+  const numeros = Object.keys(defis).map(Number).sort((a, b) => b - a);
+  for (const n of numeros.slice(60)) delete defis[n];
+  try {
+    stockage.setItem(CLE_DEFIS, JSON.stringify(defis));
+  } catch {
+    /* stockage indisponible : le jeu continue */
+  }
+  return { meilleur: defis[numero] || r, nouveau: nouveau && Boolean(ancien) };
+}
+
 /** Écrit un rang à la française : 1er, 2e, 3e… */
 export function texteRang(rang) {
   return rang === 1 ? '1er' : `${rang}e`;

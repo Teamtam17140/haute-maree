@@ -40,6 +40,17 @@ export class Hud {
   }
 
   /**
+   * Rappel du défi en cours, à côté du nombre de restants (null : partie normale).
+   * @param {string|null} code
+   */
+  defi(code) {
+    const el = this.doc.getElementById('defi-hud');
+    if (!el) return;
+    el.hidden = !code;
+    el.textContent = code ? `· Défi ${code}` : '';
+  }
+
+  /**
    * Nombre de personnages encore en jeu (le joueur compris).
    * @param {number} nombre
    */

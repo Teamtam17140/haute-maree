@@ -80,8 +80,11 @@ export function liberer(objet) {
  * @param {object} env.preferences - choix du joueur (difficulté, qualité…)
  * @param {THREE.Mesh} env.parapluie - parapluie du joueur (descente du début)
  * @param {(resultat: object) => void} env.terminer - appelée une fois, à la fin
+ * @param {object} [options]
+ * @param {number} [options.graine] - hasard imposé (défi : même départ pour tous)
+ * @param {'facile'|'normal'|'difficile'} [options.difficulte] - imposée (défi), sinon celle du joueur
  */
-export function creerPartie(env) {
+export function creerPartie(env, { graine = null, difficulte = null } = {}) {
   const { scene, camera3d, camera, entrees, sons, hud, effets, modele, ecume, mer, eclairage, boucle, preferences, parapluie } = env;
 
   // --- L'île (reconstruite à neuf : arbres, rochers, butin, mannequins) -----
@@ -114,7 +117,8 @@ export function creerPartie(env) {
   monde.surModification = (objet) => carte.actualiser(objet);
   const troupe = creerTroupe({
     monde, carte, departJoueur: depart, chantier: construction.chantier,
-    aleatoire: creerAleatoire(Math.floor(Math.random() * 1e9)), // nouvelle répartition à chaque partie
+    // Nouvelle répartition à chaque partie, sauf en défi (graine imposée : même départ pour tous).
+    aleatoire: creerAleatoire(graine ?? Math.floor(Math.random() * 1e9)),
   });
   const dessinTroupe = creerDessinTroupe(troupe.bots);
   scene.add(dessinTroupe.objet);
@@ -711,7 +715,7 @@ export function creerPartie(env) {
     avancer(dt) {
       gererMaree(dt);
       // Les bots réfléchissent (quelques fois par seconde chacun)…
-      const contexteBots = troupe.contexte(maree.etat(), ile.butin, { joueur: joueurPerso, difficulte: preferences.difficulte });
+      const contexteBots = troupe.contexte(maree.etat(), ile.butin, { joueur: joueurPerso, difficulte: difficulte || preferences.difficulte });
       troupe.penser(dt, contexteBots);
       const { avant, lateral } = entrees.direction();
       const decoupage = boucle.avancer(dt);

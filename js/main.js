@@ -35,13 +35,14 @@ import { CompteurImages } from './interface/fps.js';
 import { Ecrans, appareilTactileSeul } from './interface/ecrans.js';
 import { lirePreferences } from './interface/preferences.js';
 import { brancherReglages } from './interface/panneau-reglages.js';
-import { lireRecords, enregistrerRecords, ajouterResultat, texteRang } from './interface/records.js';
+import { lireRecords, enregistrerRecords, ajouterResultat, texteRang, enregistrerDefi } from './interface/records.js';
 import { lancerConfettis } from './interface/confettis.js';
 import { FinesseAuto, finesseImage } from './qualite.js';
 import { creerPartie } from './partie.js';
 import { creerParapluie } from './monde/parapluie.js';
 import { intensiteMusique } from './musique.js';
 import { MiniCarte } from './interface/mini-carte.js';
+import { numeroDuJour, codeDefi, lireCode, graineDuDefi, pointDuDefi, meilleurQue, texteResultat } from './defi.js';
 import { Bot } from './bots/bot.js';
 import { CarteAtterrissage, plageAuHasard, ETENDUE_CARTE } from './interface/carte-atterrissage.js';
 
@@ -129,11 +130,33 @@ function demarrer() {
     terminer: finDePartie,
   };
 
-  /** Remplace la partie en cours par une partie toute neuve. */
-  function nouvellePartie() {
+  /** Défi en cours (numéro), ou null pour une partie normale. */
+  let defiEnCours = null;
+
+  /**
+   * Remplace la partie en cours par une partie toute neuve.
+   * @param {number|null} [defi] - numéro de défi : même départ pour tous,
+   *        difficulté Normal (voir defi.js)
+   */
+  function nouvellePartie(defi = null) {
     if (partie) partie.detruire();
-    partie = creerPartie(env);
+    defiEnCours = defi;
+    partie = creerPartie(env, defi ? { graine: graineDuDefi(defi), difficulte: 'normal' } : {});
     hud.restants(partie.restants);
+    hud.defi(defi ? codeDefi(defi) : null);
+  }
+
+  /**
+   * Lance un défi : partie au départ imposé, saut immédiat au point du défi
+   * (pas de carte : tout le monde atterrit au même endroit).
+   * @param {number} numero
+   */
+  function jouerDefi(numero) {
+    sons.demarrer();
+    nouvellePartie(numero);
+    partie.sauter(pointDuDefi(terrainFixe, numero));
+    etat = 'carte'; // (« jeu » dès que la souris est capturée)
+    lancerOuReprendre();
   }
 
   brancherReglages(preferences, { camera, compteur, sons, reglerQualite });
@@ -150,9 +173,10 @@ function demarrer() {
     const maj = ajouterResultat(records, resultat);
     records = maj.records;
     enregistrerRecords(records);
+    const defi = defiEnCours ? { numero: defiEnCours, ...enregistrerDefi(defiEnCours, resultat, meilleurQue) } : null;
     setTimeout(() => {
       etat = 'fin';
-      remplirEcranFin(resultat, maj.nouveaux);
+      remplirEcranFin(resultat, maj.nouveaux, defi);
       ecrans.afficher('fin');
       if (document.pointerLockElement) document.exitPointerLock();
       if (resultat.victoire) lancerConfettis(/** @type {HTMLCanvasElement} */ (document.getElementById('confettis')));
@@ -161,7 +185,7 @@ function demarrer() {
   }
 
   /** Écrit le résultat, les statistiques et les records sur l'écran de fin. */
-  function remplirEcranFin(r, nouveaux) {
+  function remplirEcranFin(r, nouveaux, defi = null) {
     const ecran = document.getElementById('ecran-fin');
     ecran.classList.toggle('victoire', r.victoire);
     document.getElementById('rang-fin').textContent = texteRang(r.rang);
@@ -199,7 +223,35 @@ function demarrer() {
     ligne.append(texteRecords());
     ligne.hidden = false;
     afficherRecordsAccueil();
+    // Défi : meilleur résultat sur ce défi, et texte à envoyer aux amis.
+    const bloc = document.getElementById('defi-fin');
+    bloc.hidden = !defi;
+    boutonRejouer.textContent = defi ? 'Rejouer ce défi' : 'Rejouer';
+    if (defi) {
+      const m = defi.meilleur;
+      document.getElementById('texte-defi-fin').textContent = defi.nouveau
+        ? `Défi ${codeDefi(defi.numero)} : nouveau meilleur résultat !`
+        : `Défi ${codeDefi(defi.numero)} · ton meilleur : ${texteRang(m.rang)} sur ${m.total}, ${m.eliminations} élimination${m.eliminations > 1 ? 's' : ''}.`;
+      document.getElementById('message-copie').textContent = '';
+      resultatACopier = texteResultat(defi.numero, r, adresseDuJeu());
+    }
   }
+
+  let resultatACopier = '';
+  /** Adresse du jeu (celle de cette page, sans « index.html »). */
+  function adresseDuJeu() {
+    return location.origin + location.pathname.replace(/index\.html$/, '');
+  }
+  document.getElementById('bouton-copier').addEventListener('click', async () => {
+    const message = document.getElementById('message-copie');
+    try {
+      await navigator.clipboard.writeText(resultatACopier);
+      message.textContent = 'Copié ! Colle-le dans un message pour défier tes amis.';
+    } catch {
+      // Copie refusée par le navigateur : on affiche le texte pour le copier à la main.
+      message.textContent = resultatACopier;
+    }
+  });
 
   /** Résumé des records, en une ligne. */
   function texteRecords() {
@@ -296,7 +348,33 @@ function demarrer() {
   });
 
   const boutonJouer = /** @type {HTMLButtonElement} */ (document.getElementById('bouton-jouer'));
-  boutonJouer.addEventListener('click', montrerCarte);
+  boutonJouer.addEventListener('click', () => {
+    if (defiEnCours) nouvellePartie(); // on revient d'un défi : partie normale
+    montrerCarte();
+  });
+
+  // --- Défi du jour, ou défi reçu d'un ami -------------------------------------
+  const boutonDefi = document.getElementById('bouton-defi');
+  boutonDefi.textContent = `Défi du jour : ${codeDefi(numeroDuJour())}`;
+  boutonDefi.addEventListener('click', () => jouerDefi(numeroDuJour()));
+  const boutonAmi = document.getElementById('bouton-defi-ami');
+  const formDefi = document.getElementById('form-defi');
+  boutonAmi.addEventListener('click', () => {
+    formDefi.hidden = !formDefi.hidden;
+    boutonAmi.setAttribute('aria-expanded', String(!formDefi.hidden));
+    if (!formDefi.hidden) document.getElementById('code-defi').focus();
+  });
+  formDefi.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const numero = lireCode(/** @type {HTMLInputElement} */ (document.getElementById('code-defi')).value);
+    const message = document.getElementById('message-defi');
+    if (!numero) {
+      message.textContent = 'Code inconnu : tape par exemple MAREE-334.';
+      return;
+    }
+    message.textContent = '';
+    jouerDefi(numero);
+  });
   document.getElementById('bouton-reprendre').addEventListener('click', lancerOuReprendre);
   // Un clic n'importe où sur le fond de l'écran de pause reprend la partie.
   document.getElementById('ecran-pause').addEventListener('click', (e) => {
@@ -314,9 +392,13 @@ function demarrer() {
     boutonRejouer.textContent = 'Préparation de l\'île…';
     // On laisse le navigateur afficher le texte avant le calcul (une fraction de seconde).
     requestAnimationFrame(() => setTimeout(() => {
-      nouvellePartie();
       boutonRejouer.disabled = false;
       boutonRejouer.textContent = 'Rejouer';
+      if (defiEnCours) {
+        jouerDefi(defiEnCours); // même défi, même départ
+        return;
+      }
+      nouvellePartie();
       montrerCarte(); // le dernier point d'atterrissage est déjà marqué : « Sauter ici »
     }, 0));
   });
@@ -451,7 +533,7 @@ function demarrer() {
     get joueurPerso() { return partie.joueurPerso; },
     get records() { return records; },
     etat: () => etat,
-    nouvellePartie, carte, montrerCarte,
+    nouvellePartie, carte, montrerCarte, jouerDefi,
     /** Pour les vérifications automatiques : passe en partie sans capturer la souris. */
     simulerPartie() {
       if (!partie.sautee) partie.sauter(carte.point || plageAuHasard(terrainFixe));

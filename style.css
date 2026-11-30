@@ -774,6 +774,50 @@ kbd.large { padding: 0 12px; }
 }
 @media (max-width: 560px) { .mini-carte { width: 96px; } .legende-carte { display: none; } }
 
+/* Défi du jour (accueil) : bouton turquoise, lien « code reçu », petit formulaire. */
+.bloc-defi { margin-top: 14px; }
+.bouton-defi {
+  background: var(--ocean-nuit);
+  color: #fff;
+  box-shadow: 0 5px 0 #062437;
+  font-size: 1.1rem;
+  min-height: 50px;
+}
+.bouton-defi:hover:not(:disabled) { background: #12547d; }
+.bouton-defi:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 #062437; }
+.lien-defi {
+  display: block;
+  margin: 6px auto 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--ocean-nuit);
+  font: 700 0.95rem var(--police);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.form-defi { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; text-align: left; }
+.form-defi label { grid-column: 1 / -1; font-weight: 700; color: var(--texte); }
+.form-defi input {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 2px solid #b9c7d1;
+  border-radius: 10px;
+  font: 700 1.05rem var(--police);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  min-width: 0;
+}
+.form-defi input:focus-visible { outline: 3px solid var(--ocean); outline-offset: 2px; }
+.form-defi .bouton { width: auto; min-height: 48px; }
+.defi-hud { margin-left: 8px; color: #ffd23f; }
+
+/* Défi (écran de fin) : résultat et bouton « Copier ». */
+.defi-fin { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #eaf6fc; }
+.defi-fin p { margin: 0 0 8px; font-weight: 600; color: var(--texte); }
+.defi-fin .choix-aide { margin: 6px 0 0; min-height: 1.2em; }
+
 .sans-script {
   position: fixed;
   inset: auto 16px 16px;
